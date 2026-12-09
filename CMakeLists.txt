@@ -467,10 +467,12 @@ if (CMAKE_SYSTEM_NAME MATCHES "(SunOS|Solaris)")
 endif ()
 
 if (APPLE AND NOT IOS)
-  if (NOT OpenSSL_DIR)
-      EXECUTE_PROCESS(COMMAND brew --prefix openssl
-        OUTPUT_VARIABLE OPENSSL_ROOT_DIR
-        OUTPUT_STRIP_TRAILING_WHITESPACE)
+  # Keep an OpenSSL the caller chose (CI passes OPENSSL_ROOT_DIR). Otherwise ask Homebrew
+  # for openssl@3, the OpenSSL 3 LTS line: its plain "openssl" formula is OpenSSL 4 now.
+  if (NOT OpenSSL_DIR AND NOT OPENSSL_ROOT_DIR AND NOT DEFINED ENV{OPENSSL_ROOT_DIR})
+    execute_process(COMMAND brew --prefix openssl@3
+      OUTPUT_VARIABLE OPENSSL_ROOT_DIR
+      OUTPUT_STRIP_TRAILING_WHITESPACE)
     message(STATUS "Using OpenSSL found at ${OPENSSL_ROOT_DIR}")
   endif()
 endif()
@@ -481,6 +483,10 @@ include_directories(${OPENSSL_INCLUDE_DIR})
 if(STATIC AND NOT IOS)
   if(UNIX)
     set(OPENSSL_LIBRARIES "${OPENSSL_LIBRARIES};${CMAKE_DL_LIBS};${CMAKE_THREAD_LIBS_INIT}")
+  elseif(WIN32)
+    # The Windows libraries a static libcrypto needs, as OpenSSL's own MinGW build links them.
+    # bcrypt provides BCryptGenRandom, which OpenSSL uses to seed its RNG on MinGW-w64.
+    set(OPENSSL_LIBRARIES "${OPENSSL_LIBRARIES};ws2_32;gdi32;crypt32;bcrypt")
   endif()
 endif()
 
@@ -906,7 +912,10 @@ if(USE_READLINE)
   elseif (NOT READLINE_FOUND AND MINGW)
     # Due to a problem in the package searching process for MinGW, some include paths
     # are not found but library paths are.
-    if (BUILD_64)
+    if (DEFINED ENV{MSYSTEM_PREFIX})
+      # Set by MSYS2 shells to the active environment's root, e.g. /ucrt64.
+      set(Readline_ROOT_DIR $ENV{MSYSTEM_PREFIX})
+    elseif (BUILD_64)
       set(Readline_ROOT_DIR /mingw64)
     else()
       set(Readline_ROOT_DIR /mingw32)
