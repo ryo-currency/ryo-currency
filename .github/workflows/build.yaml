@@ -33,7 +33,7 @@ jobs:
       # Environment variables for ccache telling it where to store temporary cache files and the cache itself.
       CCACHE_TEMPDIR: C:\Users\runneradmin\.ccache-temp
       CCACHE_DIR: C:\Users\runneradmin\.ccache
-      BOOST_PREFIX: /mingw64/boost-1.83
+      BOOST_PREFIX: /ucrt64/boost-1.90
     defaults:
       run:
         shell: msys2 {0}
@@ -52,27 +52,28 @@ jobs:
       - uses: msys2/setup-msys2@v2
         id: msys2
         with:
-          msystem: MINGW64
+          # MSYS2 deprecated MINGW64 in March 2026 and is removing its packages; UCRT64 replaces it.
+          msystem: UCRT64
           release: true
           update: true
           install: >-
-            mingw-w64-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-toolchain
             make
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ccache
-            mingw-w64-x86_64-openssl
-            mingw-w64-x86_64-cppzmq
-            mingw-w64-x86_64-zeromq
-            mingw-w64-x86_64-libsodium
-            mingw-w64-x86_64-hidapi
-            mingw-w64-x86_64-protobuf
-            mingw-w64-x86_64-libusb
-            mingw-w64-x86_64-unbound
-            mingw-w64-x86_64-readline
-            mingw-w64-x86_64-icu
-            mingw-w64-x86_64-rust
-            mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-7zip
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-cppzmq
+            mingw-w64-ucrt-x86_64-zeromq
+            mingw-w64-ucrt-x86_64-libsodium
+            mingw-w64-ucrt-x86_64-hidapi
+            mingw-w64-ucrt-x86_64-protobuf
+            mingw-w64-ucrt-x86_64-libusb
+            mingw-w64-ucrt-x86_64-readline
+            mingw-w64-ucrt-x86_64-icu
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-7zip
+            mingw-w64-ucrt-x86_64-expat
             curl
             git
             perl
@@ -83,32 +84,33 @@ jobs:
           gcc_version="$(g++ -dumpfullversion -dumpversion)"
           gcc_major="${gcc_version%%.*}"
           target="$(g++ -dumpmachine)"
-          key="boost-1.83-${{ runner.os }}-mingw64-${target}-gcc${gcc_major}-static-v2"
+          key="boost-1.90-${{ runner.os }}-ucrt64-${target}-gcc${gcc_major}-static-v2"
           echo "key=${key}" >> "$GITHUB_OUTPUT"
           echo "Boost cache key: ${key}"
 
-      - name: restore Boost 1.83
+      - name: restore Boost 1.90
         id: cache-boost
         uses: actions/cache/restore@v5
         with:
-          path: ${{ steps.msys2.outputs.msys2-location }}\mingw64\boost-1.83
+          path: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\boost-1.90
           key: ${{ steps.boost-cache-key.outputs.key }}
 
       - name: set make job count
         id: make-jobs
         run: echo "count=$(nproc)" >> "$GITHUB_OUTPUT"
 
-      # Windows defaults to Boost 1.90, which breaks this build.
-      # Manually build Boost 1.83 to match the expected dependency version.
-      - name: Build Boost 1.83 manually
+      # Build Boost from source: static libraries made by this toolchain, at the
+      # same Boost version as the macOS job.
+      - name: Build Boost 1.90 manually
         if: steps.cache-boost.outputs.cache-hit != 'true'
         run: |
           curl -L --fail --retry 5 --retry-delay 5 \
-            -o boost_1_83_0.tar.gz \
-            https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.gz
+            -o boost_1_90_0.tar.gz \
+            https://archives.boost.io/release/1.90.0/source/boost_1_90_0.tar.gz
+          echo "5e93d582aff26868d581a52ae78c7d8edf3f3064742c6e77901a1f18a437eea9  boost_1_90_0.tar.gz" | sha256sum -c || exit 1
 
-          tar -xzf boost_1_83_0.tar.gz
-          cd boost_1_83_0
+          tar -xzf boost_1_90_0.tar.gz
+          cd boost_1_90_0
 
           ./bootstrap.sh --prefix="$BOOST_PREFIX"
 
@@ -127,14 +129,13 @@ jobs:
             --with-serialization \
             --with-program_options \
             --with-locale \
-            --with-system \
             --with-atomic
 
-      - name: verify Boost 1.83 install
+      - name: verify Boost 1.90 install
         id: boost-install
         run: |
           boost_include_dir=""
-          for candidate in "$BOOST_PREFIX/include/boost-1_83" "$BOOST_PREFIX/include"; do
+          for candidate in "$BOOST_PREFIX/include/boost-1_90" "$BOOST_PREFIX/include"; do
             if test -f "$candidate/boost/version.hpp"; then
               boost_include_dir="$candidate"
               break
@@ -148,17 +149,16 @@ jobs:
           fi
 
           test -d "$BOOST_PREFIX/lib"
-          ls "$BOOST_PREFIX"/lib/libboost_system-*.a
           ls "$BOOST_PREFIX"/lib/libboost_filesystem-*.a
           echo "include_dir=$boost_include_dir" >> "$GITHUB_OUTPUT"
           echo "Boost include dir: $boost_include_dir"
 
-      - name: save Boost 1.83
+      - name: save Boost 1.90
         if: steps.cache-boost.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v5
         with:
-          path: ${{ steps.msys2.outputs.msys2-location }}\mingw64\boost-1.83
+          path: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\boost-1.90
           key: ${{ steps.cache-boost.outputs.cache-primary-key }}
 
 
@@ -333,7 +333,7 @@ jobs:
 
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      BOOST_PREFIX: ${{ github.workspace }}/.boost-1.83
+      BOOST_PREFIX: ${{ github.workspace }}/.boost-1.90
 
     steps:
       - uses: actions/checkout@v5
@@ -391,28 +391,29 @@ jobs:
         id: boost-cache-key
         run: |
           clang_version="$(clang++ --version | head -n 1 | sed 's/[^0-9.]*//g')"
-          key="boost-1.83-${{ runner.os }}-${{ runner.arch }}-appleclang-${clang_version}-static-v1"
+          key="boost-1.90-${{ runner.os }}-${{ runner.arch }}-appleclang-${clang_version}-static-v1"
           echo "key=${key}" >> "$GITHUB_OUTPUT"
           echo "Boost cache key: ${key}"
 
-      - name: restore Boost 1.83
+      - name: restore Boost 1.90
         id: cache-boost
         uses: actions/cache/restore@v5
         with:
           path: ${{ env.BOOST_PREFIX }}
           key: ${{ steps.boost-cache-key.outputs.key }}
 
-      # Homebrew Boost 1.90 no longer ships libboost_system, but this
-      # project still requires the Boost.System library at configure time.
-      - name: build Boost 1.83 manually
+      # Build Boost from source: static libraries made by this toolchain, at the
+      # same Boost version as the Windows job.
+      - name: build Boost 1.90 manually
         if: steps.cache-boost.outputs.cache-hit != 'true'
         run: |
           curl -L --fail --retry 5 --retry-delay 5 \
-            -o boost_1_83_0.tar.gz \
-            https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.gz
+            -o boost_1_90_0.tar.gz \
+            https://archives.boost.io/release/1.90.0/source/boost_1_90_0.tar.gz
+          echo "5e93d582aff26868d581a52ae78c7d8edf3f3064742c6e77901a1f18a437eea9  boost_1_90_0.tar.gz" | shasum -a 256 -c || exit 1
 
-          tar -xzf boost_1_83_0.tar.gz
-          cd boost_1_83_0
+          tar -xzf boost_1_90_0.tar.gz
+          cd boost_1_90_0
 
           ./bootstrap.sh --prefix="$BOOST_PREFIX"
 
@@ -430,17 +431,15 @@ jobs:
             --with-serialization \
             --with-program_options \
             --with-locale \
-            --with-system \
             --with-atomic
 
-      - name: verify Boost 1.83 install
+      - name: verify Boost 1.90 install
         run: |
           test -f "$BOOST_PREFIX/include/boost/version.hpp"
           test -d "$BOOST_PREFIX/lib"
-          ls "$BOOST_PREFIX"/lib/libboost_system*.a
           ls "$BOOST_PREFIX"/lib/libboost_filesystem*.a
 
-      - name: save Boost 1.83
+      - name: save Boost 1.90
         if: steps.cache-boost.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v5

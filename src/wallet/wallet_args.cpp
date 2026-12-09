@@ -185,7 +185,7 @@ boost::optional<boost::program_options::variables_map> main(
 
 		if(!command_line::is_arg_defaulted(vm, arg_log_file) || !command_line::is_arg_defaulted(vm, arg_file_level))
 		{
-			const char* arg_file_str;
+			std::string arg_file_str;
 			if(command_line::is_arg_defaulted(vm, arg_file_level))
 			{
 				GULPSF_PRINT("Argument log-file is set, but log-file-level is not. Defaulting log-file-level to 2");
@@ -194,7 +194,7 @@ boost::optional<boost::program_options::variables_map> main(
 			else
 				arg_file_str = command_line::get_arg(vm, arg_file_level).c_str();
 
-			if(!log_dsk.parse_cat_string(arg_file_str))
+			if(!log_dsk.parse_cat_string(arg_file_str.c_str()))
 			{
 				GULPS_ERROR(wallet_args::tr("Failed to parse filter string "), arg_file_str);
 				return false;
