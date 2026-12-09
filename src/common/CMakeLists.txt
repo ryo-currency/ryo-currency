@@ -95,7 +95,7 @@ ryo_add_library(common
   ${common_sources}
   ${common_headers}
   ${common_private_headers}
-  DEPENDS generate_translations_header)
+  DEPENDS generate_translations_header ${UNBOUND_BUILD_TARGET})
 target_link_libraries(common
   PUBLIC
     epee

@@ -68,12 +68,12 @@ jobs:
             mingw-w64-ucrt-x86_64-hidapi
             mingw-w64-ucrt-x86_64-protobuf
             mingw-w64-ucrt-x86_64-libusb
-            mingw-w64-ucrt-x86_64-unbound
             mingw-w64-ucrt-x86_64-readline
             mingw-w64-ucrt-x86_64-icu
             mingw-w64-ucrt-x86_64-rust
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-7zip
+            mingw-w64-ucrt-x86_64-expat
             curl
             git
             perl
