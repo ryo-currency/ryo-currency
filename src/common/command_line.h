@@ -231,7 +231,7 @@ void add_arg(boost::program_options::options_description &description, const arg
 }
 
 template <>
-inline void add_arg(boost::program_options::options_description &description, const arg_descriptor<bool, false> &arg, bool unique)
+inline void add_arg<bool, false, false, 1>(boost::program_options::options_description &description, const arg_descriptor<bool, false> &arg, bool unique)
 {
 	if(0 != description.find_nothrow(arg.name, false))
 	{
