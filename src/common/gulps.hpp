@@ -745,13 +745,18 @@ namespace debug
 };
 
 
-#define GULPS_CSTR_TYPE(...) \
-  union { static constexpr auto c_str() -> decltype(__VA_ARGS__) { return __VA_ARGS__; } }
+// Declares `name` as a type whose static c_str() returns the string. The type is an unnamed
+// struct that `name` only aliases, so it has no linkage. If the alias named it for linkage,
+// every file declaring a category in the same namespace would share one c_str(), and builds
+// that don't inline it would log all of those files under whichever category the linker kept.
+#define GULPS_CSTR_TYPE(name, ...) \
+  static constexpr struct { static constexpr auto c_str() -> decltype(__VA_ARGS__) { return __VA_ARGS__; } } name##_v{}; \
+  using name = decltype(name##_v)
 #define GULPS_CSTR(...) \
-  [] { using Cat = GULPS_CSTR_TYPE(__VA_ARGS__); return Cat{}.c_str(); }()
+  [] { GULPS_CSTR_TYPE(Cat, __VA_ARGS__); return Cat::c_str(); }()
 
-#define GULPS_CAT_MAJOR(...) using gulps_major_cat = GULPS_CSTR_TYPE(__VA_ARGS__)
-#define GULPS_CAT_MINOR(...) using gulps_minor_cat = GULPS_CSTR_TYPE(__VA_ARGS__)
+#define GULPS_CAT_MAJOR(...) GULPS_CSTR_TYPE(gulps_major_cat, __VA_ARGS__)
+#define GULPS_CAT_MINOR(...) GULPS_CSTR_TYPE(gulps_minor_cat, __VA_ARGS__)
 
 GULPS_CAT_MINOR("");
 
