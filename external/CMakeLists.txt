@@ -90,7 +90,7 @@ if(NOT UNBOUND_INCLUDE_DIR OR STATIC)
   if(CMAKE_HOST_WIN32)
     find_program(UNBOUND_CYGPATH cygpath)
   endif()
-  foreach(var UNBOUND_PREFIX UNBOUND_SSL_PREFIX UNBOUND_EXPAT_PREFIX CMAKE_C_COMPILER)
+  foreach(var UNBOUND_SSL_PREFIX UNBOUND_EXPAT_PREFIX CMAKE_C_COMPILER)
     set(${var}_SH "${${var}}")
     if(UNBOUND_CYGPATH)
       execute_process(COMMAND "${UNBOUND_CYGPATH}" -u "${${var}}"
@@ -99,7 +99,6 @@ if(NOT UNBOUND_INCLUDE_DIR OR STATIC)
   endforeach()
 
   set(UNBOUND_CONFIGURE_ARGS
-    "--prefix=${UNBOUND_PREFIX_SH}" "--libdir=${UNBOUND_PREFIX_SH}/lib"
     --disable-shared --enable-static --with-pic --with-libunbound-only --disable-flto
     "--with-ssl=${UNBOUND_SSL_PREFIX_SH}" "--with-libexpat=${UNBOUND_EXPAT_PREFIX_SH}"
     "CC=${CMAKE_C_COMPILER_SH}")
@@ -129,6 +128,9 @@ if(NOT UNBOUND_INCLUDE_DIR OR STATIC)
     set(UNBOUND_DOWNLOAD_ARGS DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
   endif()
 
+  # Copy the two files Ryo needs instead of running "make install": unbound's
+  # install rules do not quote the prefix, so they fail if the build path has a
+  # space. Nothing is installed to configure's default prefix.
   include(ExternalProject)
   ExternalProject_Add(unbound_build
     URL "${UNBOUND_TARBALL_URL}"
@@ -140,7 +142,9 @@ if(NOT UNBOUND_INCLUDE_DIR OR STATIC)
     BUILD_IN_SOURCE 1
     CONFIGURE_COMMAND sh ./configure ${UNBOUND_CONFIGURE_ARGS}
     BUILD_COMMAND ${UNBOUND_MAKE}
-    INSTALL_COMMAND ${UNBOUND_MAKE} install
+    INSTALL_COMMAND "${CMAKE_COMMAND}" -E make_directory "${UNBOUND_PREFIX}/lib" "${UNBOUND_PREFIX}/include"
+    COMMAND "${CMAKE_COMMAND}" -E copy <SOURCE_DIR>/.libs/libunbound.a "${UNBOUND_STATIC_LIBRARY}"
+    COMMAND "${CMAKE_COMMAND}" -E copy <SOURCE_DIR>/unbound.h "${UNBOUND_PREFIX}/include/unbound.h"
     BUILD_BYPRODUCTS "${UNBOUND_STATIC_LIBRARY}")
   file(MAKE_DIRECTORY "${UNBOUND_PREFIX}/include")
 
